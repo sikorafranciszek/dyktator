@@ -1,0 +1,20 @@
+# Project-local Cargo config.
+#
+# Windows + schannel quirk: this user's machine cannot complete CRL/OCSP
+# revocation lookups (returns CRYPT_E_NO_REVOCATION_CHECK 0x80092012), so cargo
+# fails to download any crate. We disable the revocation *check* only — TLS
+# certificate validation itself still happens. This matches the soft-fail
+# behavior most non-Windows TLS stacks use.
+#
+# See: https://doc.rust-lang.org/cargo/reference/config.html#httpcheck-revoke
+
+[http]
+check-revoke = false
+
+# Build deps used by whisper-rs-sys:
+#   - libclang.dll from LLVM (for bindgen)
+#   - cmake.exe (for the whisper.cpp native build)
+# Default install locations after winget install LLVM.LLVM / Kitware.CMake.
+[env]
+LIBCLANG_PATH = "C:\\Program Files\\LLVM\\bin"
+CMAKE = "C:\\Program Files\\CMake\\bin\\cmake.exe"
