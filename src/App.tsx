@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { SettingsPage } from "./pages/Settings";
+import { HistoryPage } from "./pages/History";
 
 type ModelStatus = {
   path: string;
@@ -28,7 +29,7 @@ type DictationDone = {
 
 type DictationState = "idle" | "recording" | "processing" | "injecting";
 
-type Tab = "dictation" | "settings";
+type Tab = "dictation" | "history" | "settings";
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("dictation");
@@ -96,6 +97,9 @@ export default function App() {
             <TabBtn active={tab === "dictation"} onClick={() => setTab("dictation")}>
               Dyktowanie
             </TabBtn>
+            <TabBtn active={tab === "history"} onClick={() => setTab("history")}>
+              Historia
+            </TabBtn>
             <TabBtn active={tab === "settings"} onClick={() => setTab("settings")}>
               Ustawienia
             </TabBtn>
@@ -104,7 +108,7 @@ export default function App() {
       </header>
 
       <main className="px-8 py-6 max-w-3xl mx-auto">
-        {tab === "dictation" ? (
+        {tab === "dictation" && (
           <DictationTab
             hotkey={hotkey}
             dictState={dictState}
@@ -120,9 +124,9 @@ export default function App() {
             result={result}
             runTest={runTest}
           />
-        ) : (
-          <SettingsPage />
         )}
+        {tab === "history" && <HistoryPage />}
+        {tab === "settings" && <SettingsPage />}
 
         {error && (
           <section className="mt-4 bg-rec-dim/30 border border-rec rounded-lg p-4">

@@ -120,6 +120,20 @@ fn process_dictation<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
     )
     .context("injection failed")?;
 
+    // History — non-fatal jeśli zapis się nie powiedzie.
+    let mode_label = format!("{:?}", s.post_process.mode);
+    let model_label = format!("{:?}", s.model);
+    if let Err(e) = state.history.insert(
+        &result.text,
+        &final_text,
+        &mode_label,
+        &model_label,
+        result.audio_seconds,
+        result.compute_seconds,
+    ) {
+        tracing::warn!("history.insert failed (non-fatal): {e}");
+    }
+
     let _ = app.emit("dictation-done", serde_json::json!({
         "text": final_text,
         "audio_seconds": result.audio_seconds,

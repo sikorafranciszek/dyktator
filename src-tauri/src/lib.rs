@@ -13,7 +13,7 @@ use std::sync::Arc;
 use tauri::{Emitter, Manager, WindowEvent};
 
 use crate::audio::service::RecorderService;
-use crate::store::{Settings, SettingsStore, WhisperModel};
+use crate::store::{HistoryStore, Settings, SettingsStore, WhisperModel};
 use crate::whisper::engine::WhisperEngine;
 
 struct LoadedEngine {
@@ -28,15 +28,17 @@ pub struct AppState {
     pub recorder: RecorderService,
     pub recording: Mutex<bool>,
     pub settings: Arc<SettingsStore>,
+    pub history: Arc<HistoryStore>,
 }
 
 impl AppState {
-    fn new(settings: Arc<SettingsStore>) -> Self {
+    fn new(settings: Arc<SettingsStore>, history: Arc<HistoryStore>) -> Self {
         Self {
             whisper: Mutex::new(None),
             recorder: RecorderService::spawn(),
             recording: Mutex::new(false),
             settings,
+            history,
         }
     }
 
@@ -87,6 +89,9 @@ pub fn run() {
         SettingsStore::load_or_default()
             .expect("nie udało się załadować settings (krytyczny błąd)"),
     );
+    let history = Arc::new(
+        HistoryStore::open().expect("nie udało się otworzyć history.db (krytyczny błąd)"),
+    );
 
     let mut builder = tauri::Builder::default();
 
@@ -106,9 +111,10 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init());
 
     let settings_for_state = Arc::clone(&settings);
+    let history_for_state = Arc::clone(&history);
 
     builder
-        .manage(AppState::new(settings_for_state))
+        .manage(AppState::new(settings_for_state, history_for_state))
         .setup(move |app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
@@ -167,6 +173,11 @@ pub fn run() {
             commands::settings::get_settings,
             commands::settings::save_settings,
             commands::settings::list_models_on_disk,
+            commands::history::history_list,
+            commands::history::history_search,
+            commands::history::history_delete,
+            commands::history::history_clear,
+            commands::history::history_paste_again,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dyktator");
