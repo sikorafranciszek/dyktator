@@ -10,7 +10,7 @@ mod whisper;
 use anyhow::Result;
 use parking_lot::Mutex;
 use std::sync::Arc;
-use tauri::{Emitter, Manager};
+use tauri::{Emitter, Manager, WindowEvent};
 
 use crate::audio::service::RecorderService;
 use crate::whisper::engine::WhisperEngine;
@@ -94,7 +94,28 @@ pub fn run() {
                 }
             }
 
+            // Tray icon — działa w tle nawet gdy główne okno jest schowane.
+            if let Err(e) = crate::tray::install(app.handle()) {
+                tracing::warn!("nie udało się utworzyć tray icon: {e}");
+            }
+
+            // Pozycjonuj overlay w prawym dolnym rogu primary monitora.
+            // (Pozycja statyczna; zmiana monitora w runtime nie jest obsłużona — defer.)
+            if let Some(overlay) = app.get_webview_window("overlay") {
+                crate::tray::position_overlay(&overlay);
+            }
+
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Hidden-on-close dla okna głównego — X minimalizuje do trayu, nie zamyka aplikacji.
+            // Aplikację kończy tylko Quit z menu tray lub `app.exit(0)`.
+            if window.label() == "main" {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::recording::dev_record_and_transcribe,

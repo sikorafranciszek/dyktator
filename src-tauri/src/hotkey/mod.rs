@@ -28,6 +28,7 @@ pub fn on_shortcut_event<R: Runtime>(app: &AppHandle<R>, _shortcut: &Shortcut, e
                 Ok(()) => {
                     *rec = true;
                     let _ = app.emit("dictation-state", "recording");
+                    crate::tray::show_overlay(app);
                     tracing::info!("hotkey pressed → recording started");
                 }
                 Err(e) => {
@@ -52,7 +53,11 @@ pub fn on_shortcut_event<R: Runtime>(app: &AppHandle<R>, _shortcut: &Shortcut, e
             std::thread::Builder::new()
                 .name("dyktator-dictation-task".into())
                 .spawn(move || {
-                    if let Err(e) = process_dictation(&app) {
+                    let result = process_dictation(&app);
+                    // Zawsze sprzątamy — niezależnie od OK/Err.
+                    let _ = app.emit("dictation-state", "idle");
+                    crate::tray::hide_overlay(&app);
+                    if let Err(e) = result {
                         tracing::error!("dictation pipeline failed: {e}");
                         let _ = app.emit("dictation-error", e.to_string());
                     }
@@ -78,7 +83,6 @@ fn process_dictation<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
         .context("recorder.stop")?;
 
     if captured.rms < 0.001 {
-        let _ = app.emit("dictation-state", "idle");
         return Err(anyhow!(
             "nagranie ciche (RMS {:.4}) — sprawdź mikrofon",
             captured.rms
@@ -91,7 +95,6 @@ fn process_dictation<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
         .context("transcribe")?;
 
     if result.text.is_empty() {
-        let _ = app.emit("dictation-state", "idle");
         return Err(anyhow!("transkrypcja pusta"));
     }
 
@@ -105,7 +108,6 @@ fn process_dictation<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
     )
     .context("injection failed")?;
 
-    let _ = app.emit("dictation-state", "idle");
     let _ = app.emit("dictation-done", serde_json::json!({
         "text": result.text,
         "audio_seconds": result.audio_seconds,
