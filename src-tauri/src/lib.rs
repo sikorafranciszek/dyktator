@@ -85,6 +85,9 @@ impl AppState {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Init logging RAZ, przed wszystkim innym — wszystkie późniejsze tracing!() lecą tu.
+    let _log_guard = init_logging();
+
     let settings = Arc::new(
         SettingsStore::load_or_default()
             .expect("nie udało się załadować settings (krytyczny błąd)"),
@@ -116,13 +119,7 @@ pub fn run() {
     builder
         .manage(AppState::new(settings_for_state, history_for_state))
         .setup(move |app| {
-            if cfg!(debug_assertions) {
-                app.handle().plugin(
-                    tauri_plugin_log::Builder::default()
-                        .level(log::LevelFilter::Info)
-                        .build(),
-                )?;
-            }
+            // Logging zainicjowane wcześniej (init_logging w `run()`); tracing macros działają wszędzie.
 
             if let Some(overlay) = app.get_webview_window("overlay") {
                 let _ = overlay.hide();
@@ -173,6 +170,7 @@ pub fn run() {
             commands::settings::get_settings,
             commands::settings::save_settings,
             commands::settings::list_models_on_disk,
+            commands::settings::download_model,
             commands::history::history_list,
             commands::history::history_search,
             commands::history::history_delete,
@@ -181,6 +179,50 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dyktator");
+}
+
+fn init_logging() -> Option<tracing_appender::non_blocking::WorkerGuard> {
+    use tracing_subscriber::prelude::*;
+
+    let env_filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info,dyktator=debug"));
+
+    let stdout_layer = tracing_subscriber::fmt::layer()
+        .with_target(false)
+        .with_writer(std::io::stderr);
+
+    // File appender: rolling daily w %APPDATA%\Dyktator\logs\dyktator.YYYY-MM-DD
+    let guard = if let Some(dir) = dirs::data_dir() {
+        let log_dir = dir.join("Dyktator").join("logs");
+        if std::fs::create_dir_all(&log_dir).is_ok() {
+            let file_appender = tracing_appender::rolling::daily(&log_dir, "dyktator");
+            let (nb, guard) = tracing_appender::non_blocking(file_appender);
+            let file_layer = tracing_subscriber::fmt::layer()
+                .with_target(true)
+                .with_ansi(false)
+                .with_writer(nb);
+            tracing_subscriber::registry()
+                .with(env_filter)
+                .with(stdout_layer)
+                .with(file_layer)
+                .init();
+            tracing::info!("logging: stderr + {}", log_dir.display());
+            Some(guard)
+        } else {
+            tracing_subscriber::registry()
+                .with(env_filter)
+                .with(stdout_layer)
+                .init();
+            None
+        }
+    } else {
+        tracing_subscriber::registry()
+            .with(env_filter)
+            .with(stdout_layer)
+            .init();
+        None
+    };
+    guard
 }
 
 fn sync_autostart<R: tauri::Runtime>(app: &tauri::AppHandle<R>, want: bool) {

@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { SettingsPage } from "./pages/Settings";
 import { HistoryPage } from "./pages/History";
+import { FirstRunWizard, shouldShowFirstRun } from "./pages/FirstRun";
 
 type ModelStatus = {
   path: string;
@@ -34,6 +35,7 @@ type Tab = "dictation" | "history" | "settings";
 export default function App() {
   const [tab, setTab] = useState<Tab>("dictation");
   const [hotkey, setHotkey] = useState<string>("Ctrl+Shift+Space");
+  const [firstRun, setFirstRun] = useState<boolean | null>(null); // null = jeszcze sprawdzamy
 
   // Dyktowanie state
   const [model, setModel] = useState<ModelStatus | null>(null);
@@ -50,6 +52,7 @@ export default function App() {
   const [result, setResult] = useState<TranscriptionResponse | null>(null);
 
   useEffect(() => {
+    shouldShowFirstRun().then(setFirstRun);
     invoke<ModelStatus>("whisper_model_status").then(setModel).catch((e) => setError(String(e)));
     invoke<string[]>("list_microphones").then((list) => {
       setMics(list);
@@ -87,6 +90,14 @@ export default function App() {
 
   return (
     <div className="min-h-full">
+      {firstRun && (
+        <FirstRunWizard
+          onDone={() => {
+            setFirstRun(false);
+            invoke<ModelStatus>("whisper_model_status").then(setModel);
+          }}
+        />
+      )}
       <header className="px-8 pt-8 pb-4 border-b border-ink-800">
         <div className="max-w-3xl mx-auto flex items-center justify-between">
           <div>

@@ -22,13 +22,18 @@ if (-not (Test-Path $cudaBinX64)) {
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $targets = @(
-    Join-Path $projectRoot 'src-tauri\target\debug',
-    Join-Path $projectRoot 'src-tauri\target\release'
+    (Join-Path $projectRoot 'src-tauri\target\debug')
+    (Join-Path $projectRoot 'src-tauri\target\release')
+    (Join-Path $projectRoot 'src-tauri\resources')   # bundled w MSI/NSIS
 )
 
 $patterns = @('cudart64_*.dll', 'cublas64_*.dll', 'cublasLt64_*.dll')
 
 foreach ($tgt in $targets) {
+    # resources/ MUSI istnieć (bundle.resources w tauri.conf.json wskazuje na nią)
+    if ($tgt -like '*resources*') {
+        New-Item -ItemType Directory -Force -Path $tgt | Out-Null
+    }
     if (-not (Test-Path $tgt)) {
         Write-Output "Skip (no target dir): $tgt"
         continue

@@ -64,9 +64,16 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "resources": [
+      "resources/*.dll"
+    ],
     "windows": {
       "wix": {
         "language": ["pl-PL", "en-US"]
+      },
+      "nsis": {
+        "languages": ["Polish", "English"],
+        "displayLanguageSelector": false
       }
     }
   }

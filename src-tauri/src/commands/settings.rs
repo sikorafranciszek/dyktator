@@ -1,6 +1,7 @@
 use crate::store::{Settings, WhisperModel};
 use crate::AppState;
 use serde::Serialize;
+use std::path::PathBuf;
 use tauri::{AppHandle, Runtime, State};
 
 #[tauri::command]
@@ -29,6 +30,18 @@ pub struct ModelOnDisk {
     pub path: String,
     pub exists: bool,
     pub size_mb: Option<f64>,
+}
+
+/// Pobiera model whisper.cpp z HuggingFace (asynchronicznie, emit progress events).
+#[tauri::command]
+pub async fn download_model<R: Runtime>(
+    app: AppHandle<R>,
+    model: WhisperModel,
+) -> Result<String, String> {
+    let path: PathBuf = crate::whisper::model_downloader::download(&app, model)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(path.display().to_string())
 }
 
 /// Sprawdza które modele są dostępne lokalnie — UI pokazuje "download" przy brakujących.
