@@ -1,10 +1,11 @@
 use anyhow::{anyhow, Context, Result};
 use std::str::FromStr;
 use std::sync::Arc;
+use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
 
-use crate::injection::{self, InjectionMethod};
+use crate::injection;
 use crate::AppState;
 
 /// Domyślny hotkey push-to-talk. Format zgodny z `Shortcut::from_str` global-hotkey.
@@ -24,7 +25,8 @@ pub fn on_shortcut_event<R: Runtime>(app: &AppHandle<R>, _shortcut: &Shortcut, e
             if *rec {
                 return;
             }
-            match state.recorder.start(None) {
+            let device = state.settings.get().microphone;
+            match state.recorder.start(device) {
                 Ok(()) => {
                     *rec = true;
                     let _ = app.emit("dictation-state", "recording");
@@ -100,11 +102,11 @@ fn process_dictation<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
 
     let _ = app.emit("dictation-state", "injecting");
 
-    // Faza 5 doda wybór z settings. Na razie hardcoded clipboard + 200ms.
+    let s = state.settings.get();
     injection::inject(
         &result.text,
-        InjectionMethod::Clipboard,
-        std::time::Duration::from_millis(200),
+        s.injection_method,
+        Duration::from_millis(s.clipboard_restore_delay_ms as u64),
     )
     .context("injection failed")?;
 
@@ -124,12 +126,8 @@ fn process_dictation<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
     Ok(())
 }
 
-/// Wywoływane raz przy starcie aplikacji żeby zarejestrować shortcut.
-/// Zwraca `Err` jeśli skrót jest zajęty przez inną aplikację — UI powinien wtedy pokazać dialog.
-pub fn register_default<R: Runtime>(app: &AppHandle<R>) -> Result<Arc<Shortcut>> {
-    register(app, DEFAULT_HOTKEY)
-}
-
+/// Rejestracja shortcutu z podanego stringa. Wywoływane na starcie z settings.hotkey
+/// oraz przy live zmianie hotkeya (`apply_settings` w lib.rs).
 pub fn register<R: Runtime>(app: &AppHandle<R>, spec: &str) -> Result<Arc<Shortcut>> {
     let shortcut = Shortcut::from_str(spec)
         .map_err(|e| anyhow!("nieprawidłowy format skrótu '{spec}': {e:?}"))?;

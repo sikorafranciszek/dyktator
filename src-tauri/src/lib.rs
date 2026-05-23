@@ -13,41 +13,81 @@ use std::sync::Arc;
 use tauri::{Emitter, Manager, WindowEvent};
 
 use crate::audio::service::RecorderService;
+use crate::store::{Settings, SettingsStore, WhisperModel};
 use crate::whisper::engine::WhisperEngine;
 
+struct LoadedEngine {
+    engine: Arc<WhisperEngine>,
+    model: WhisperModel,
+}
+
 /// Stan aplikacji trzymany w `tauri::State`.
-/// - `whisper`: lazy-loaded WhisperContext (model ~1.5GB, ładuje się ~5s przy pierwszym żądaniu)
-/// - `recorder`: dedykowany audio thread (cpal Stream nie jest Send)
-/// - `recording`: flaga „aktualnie nagrywam" do debounce push-to-talk auto-repeat
 pub struct AppState {
-    whisper: Mutex<Option<Arc<WhisperEngine>>>,
+    /// Lazy-loaded WhisperContext; trzyma też `model` żeby wykryć zmianę i reload.
+    whisper: Mutex<Option<LoadedEngine>>,
     pub recorder: RecorderService,
     pub recording: Mutex<bool>,
+    pub settings: Arc<SettingsStore>,
 }
 
 impl AppState {
-    fn new() -> Self {
+    fn new(settings: Arc<SettingsStore>) -> Self {
         Self {
             whisper: Mutex::new(None),
             recorder: RecorderService::spawn(),
             recording: Mutex::new(false),
+            settings,
         }
     }
 
+    /// Lazy-load lub reload jeśli user wybrał inny model w settings.
+    /// Aktualizuje też custom_dictionary (Faza 7) na każde wywołanie.
     pub fn whisper(&self) -> Result<Arc<WhisperEngine>> {
+        let s = self.settings.get();
+        let desired = s.model;
+
         let mut slot = self.whisper.lock();
-        if let Some(eng) = slot.as_ref() {
-            return Ok(Arc::clone(eng));
+        let need_load = match slot.as_ref() {
+            None => true,
+            Some(loaded) if loaded.model != desired => {
+                tracing::info!(
+                    "model changed {:?} → {:?} — reload",
+                    loaded.model,
+                    desired
+                );
+                true
+            }
+            Some(_) => false,
+        };
+
+        if need_load {
+            let path = crate::whisper::models_dir()?.join(desired.filename());
+            let engine = Arc::new(WhisperEngine::load(&path)?);
+            *slot = Some(LoadedEngine {
+                engine: Arc::clone(&engine),
+                model: desired,
+            });
         }
-        let path = crate::whisper::default_model_path()?;
-        let eng = Arc::new(WhisperEngine::load(&path)?);
-        *slot = Some(Arc::clone(&eng));
-        Ok(eng)
+
+        let loaded = slot.as_ref().unwrap();
+        // Zawsze updateuj słownik — tani op, gwarantuje świeżość.
+        loaded.engine.set_custom_dictionary(s.custom_dictionary.clone());
+        Ok(Arc::clone(&loaded.engine))
+    }
+
+    /// Wywołane gdy user zmieni model w UI — odznaczamy slot, kolejny `whisper()` zrobi reload.
+    pub fn invalidate_whisper(&self) {
+        *self.whisper.lock() = None;
     }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let settings = Arc::new(
+        SettingsStore::load_or_default()
+            .expect("nie udało się załadować settings (krytyczny błąd)"),
+    );
+
     let mut builder = tauri::Builder::default();
 
     builder = builder
@@ -65,9 +105,11 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_shell::init());
 
+    let settings_for_state = Arc::clone(&settings);
+
     builder
-        .manage(AppState::new())
-        .setup(|app| {
+        .manage(AppState::new(settings_for_state))
+        .setup(move |app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()
@@ -84,23 +126,23 @@ pub fn run() {
                 let _ = std::fs::create_dir_all(&dir);
             }
 
-            // Rejestracja domyślnego hotkeya. Błąd (zajęty skrót) tylko logujemy —
-            // user może zarejestrować inny przez Settings (Faza 5).
-            match crate::hotkey::register_default(app.handle()) {
+            // Apply settings na starcie.
+            let s = settings.get();
+            match crate::hotkey::register(app.handle(), &s.hotkey) {
                 Ok(_) => {}
                 Err(e) => {
-                    tracing::warn!("nie udało się zarejestrować domyślnego skrótu: {e}");
+                    tracing::warn!("nie udało się zarejestrować skrótu '{}': {e}", s.hotkey);
                     let _ = app.emit("hotkey-conflict", e.to_string());
                 }
             }
 
-            // Tray icon — działa w tle nawet gdy główne okno jest schowane.
+            // Sync autostart z preferencji.
+            sync_autostart(app.handle(), s.auto_start);
+
             if let Err(e) = crate::tray::install(app.handle()) {
                 tracing::warn!("nie udało się utworzyć tray icon: {e}");
             }
 
-            // Pozycjonuj overlay w prawym dolnym rogu primary monitora.
-            // (Pozycja statyczna; zmiana monitora w runtime nie jest obsłużona — defer.)
             if let Some(overlay) = app.get_webview_window("overlay") {
                 crate::tray::position_overlay(&overlay);
             }
@@ -108,8 +150,6 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Hidden-on-close dla okna głównego — X minimalizuje do trayu, nie zamyka aplikacji.
-            // Aplikację kończy tylko Quit z menu tray lub `app.exit(0)`.
             if window.label() == "main" {
                 if let WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
@@ -124,7 +164,55 @@ pub fn run() {
             commands::recording::start_recording,
             commands::recording::stop_recording,
             commands::debug::reveal_in_explorer,
+            commands::settings::get_settings,
+            commands::settings::save_settings,
+            commands::settings::list_models_on_disk,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Dyktator");
+}
+
+fn sync_autostart<R: tauri::Runtime>(app: &tauri::AppHandle<R>, want: bool) {
+    use tauri_plugin_autostart::ManagerExt;
+    let mgr = app.autolaunch();
+    let current = mgr.is_enabled().unwrap_or(false);
+    if want && !current {
+        if let Err(e) = mgr.enable() {
+            tracing::warn!("autostart.enable failed: {e}");
+        }
+    } else if !want && current {
+        if let Err(e) = mgr.disable() {
+            tracing::warn!("autostart.disable failed: {e}");
+        }
+    }
+}
+
+/// Publiczny re-export — używane przez `commands::settings::save_settings`.
+pub fn apply_settings<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    old: &Settings,
+    new: &Settings,
+) -> Result<()> {
+    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+
+    if old.hotkey != new.hotkey {
+        let gs = app.global_shortcut();
+        // Unregister stare
+        if let Ok(old_shortcut) = old.hotkey.parse::<tauri_plugin_global_shortcut::Shortcut>() {
+            let _ = gs.unregister(old_shortcut);
+        }
+        crate::hotkey::register(app, &new.hotkey)?;
+    }
+
+    if old.auto_start != new.auto_start {
+        sync_autostart(app, new.auto_start);
+    }
+
+    if old.model != new.model {
+        // Reload engine przy następnym żądaniu.
+        let state = app.state::<AppState>();
+        state.invalidate_whisper();
+    }
+
+    Ok(())
 }
