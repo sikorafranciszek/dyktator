@@ -1027,6 +1027,7 @@ name = "dyktator"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "arboard",
  "chrono",
  "cpal",
  "dirs 5.0.1",

@@ -10,24 +10,30 @@ mod whisper;
 use anyhow::Result;
 use parking_lot::Mutex;
 use std::sync::Arc;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
+use crate::audio::service::RecorderService;
 use crate::whisper::engine::WhisperEngine;
 
-/// Aplikacja trzyma `WhisperEngine` lazy — model jest ~1.5 GB, ładuje się ~5-10s,
-/// więc tworzymy go przy pierwszym żądaniu transkrypcji a nie na starcie.
+/// Stan aplikacji trzymany w `tauri::State`.
+/// - `whisper`: lazy-loaded WhisperContext (model ~1.5GB, ładuje się ~5s przy pierwszym żądaniu)
+/// - `recorder`: dedykowany audio thread (cpal Stream nie jest Send)
+/// - `recording`: flaga „aktualnie nagrywam" do debounce push-to-talk auto-repeat
 pub struct AppState {
     whisper: Mutex<Option<Arc<WhisperEngine>>>,
+    pub recorder: RecorderService,
+    pub recording: Mutex<bool>,
 }
 
 impl AppState {
     fn new() -> Self {
         Self {
             whisper: Mutex::new(None),
+            recorder: RecorderService::spawn(),
+            recording: Mutex::new(false),
         }
     }
 
-    /// Lazy load — pierwsza transkrypcja czeka na model, kolejne biorą z cache.
     pub fn whisper(&self) -> Result<Arc<WhisperEngine>> {
         let mut slot = self.whisper.lock();
         if let Some(eng) = slot.as_ref() {
@@ -45,7 +51,11 @@ pub fn run() {
     let mut builder = tauri::Builder::default();
 
     builder = builder
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(hotkey::on_shortcut_event)
+                .build(),
+        )
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
@@ -70,9 +80,18 @@ pub fn run() {
                 let _ = overlay.hide();
             }
 
-            // Upewnij się że katalog modeli istnieje (download tam idzie z UI / scripts/).
             if let Ok(dir) = crate::whisper::models_dir() {
                 let _ = std::fs::create_dir_all(&dir);
+            }
+
+            // Rejestracja domyślnego hotkeya. Błąd (zajęty skrót) tylko logujemy —
+            // user może zarejestrować inny przez Settings (Faza 5).
+            match crate::hotkey::register_default(app.handle()) {
+                Ok(_) => {}
+                Err(e) => {
+                    tracing::warn!("nie udało się zarejestrować domyślnego skrótu: {e}");
+                    let _ = app.emit("hotkey-conflict", e.to_string());
+                }
             }
 
             Ok(())
