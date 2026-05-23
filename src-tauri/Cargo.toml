@@ -69,11 +69,13 @@ windows = { version = "0.58", features = [
 # SQLite history
 rusqlite = { version = "0.32", features = ["bundled"] }
 
-# HTTP (model download, LLM calls)
+# HTTP (model download, LLM calls). `blocking` używamy w postprocess/llm.rs
+# (LLM wywoływany z dictation task thread, nie z runtime).
 reqwest = { version = "0.12", default-features = false, features = [
   "rustls-tls",
   "json",
   "stream",
+  "blocking",
 ] }
 futures-util = "0.3"
 
@@ -84,3 +86,6 @@ chrono = { version = "0.4", features = ["serde"] }
 
 # Clipboard (cross-platform but we use it Windows-only) — backup/restore podczas inject
 arboard = "3"
+
+# Regex — Polish post-processing rules
+regex = "1"

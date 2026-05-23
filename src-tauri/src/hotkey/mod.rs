@@ -6,6 +6,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
 
 use crate::injection;
+use crate::postprocess;
 use crate::AppState;
 
 /// Domyślny hotkey push-to-talk. Format zgodny z `Shortcut::from_str` global-hotkey.
@@ -100,18 +101,27 @@ fn process_dictation<R: Runtime>(app: &AppHandle<R>) -> Result<()> {
         return Err(anyhow!("transkrypcja pusta"));
     }
 
+    let s = state.settings.get();
+
+    // Post-processing: reguły PL + opcjonalnie LLM (Faza 6).
+    let processed = postprocess::run(&result.text, &s);
+    let final_text = if processed.is_empty() {
+        result.text.clone()
+    } else {
+        processed
+    };
+
     let _ = app.emit("dictation-state", "injecting");
 
-    let s = state.settings.get();
     injection::inject(
-        &result.text,
+        &final_text,
         s.injection_method,
         Duration::from_millis(s.clipboard_restore_delay_ms as u64),
     )
     .context("injection failed")?;
 
     let _ = app.emit("dictation-done", serde_json::json!({
-        "text": result.text,
+        "text": final_text,
         "audio_seconds": result.audio_seconds,
         "compute_seconds": result.compute_seconds,
     }));

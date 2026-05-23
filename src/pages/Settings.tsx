@@ -4,6 +4,10 @@ import { HotkeyPicker } from "../components/HotkeyPicker";
 
 type WhisperModel = "small" | "medium" | "large-v3";
 type InjectionMethod = "clipboard" | "send_input";
+type Mode = "plain" | "mail-formal" | "slack-chat" | "commit-message" | "code-doc";
+type LlmProvider =
+  | { kind: "ollama"; endpoint: string; model: string }
+  | { kind: "anthropic"; api_key: string; model: string };
 
 type Settings = {
   hotkey: string;
@@ -17,8 +21,17 @@ type Settings = {
   post_process: {
     rules_enabled: boolean;
     llm_enabled: boolean;
-    llm_provider: null | { kind: "ollama" | "anthropic"; [k: string]: unknown };
+    llm_provider: LlmProvider | null;
+    mode: Mode;
   };
+};
+
+const MODE_LABELS: Record<Mode, string> = {
+  plain: "Surowy (tylko reguły PL)",
+  "mail-formal": "Mail formalny",
+  "slack-chat": "Slack / czat",
+  "commit-message": "Commit message (EN)",
+  "code-doc": "Kod / dokumentacja techniczna",
 };
 
 type ModelOnDisk = {
@@ -204,6 +217,215 @@ export function SettingsPage() {
           />
           <span className="text-sm">Startuj Dyktatora po zalogowaniu</span>
         </label>
+      </Section>
+
+      {/* Post-processing */}
+      <Section title="Post-processing">
+        <label className="flex items-center gap-3 cursor-pointer mb-2">
+          <input
+            type="checkbox"
+            checked={settings.post_process.rules_enabled}
+            disabled={saving}
+            onChange={(e) =>
+              save({
+                post_process: { ...settings.post_process, rules_enabled: e.target.checked },
+              })
+            }
+          />
+          <span className="text-sm">
+            Reguły PL (cudzysłowy „…", interpunkcja, kapitalizacja) — szybkie, lokalne
+          </span>
+        </label>
+        <label className="flex items-center gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={settings.post_process.llm_enabled}
+            disabled={saving}
+            onChange={(e) =>
+              save({
+                post_process: { ...settings.post_process, llm_enabled: e.target.checked },
+              })
+            }
+          />
+          <span className="text-sm">LLM post-processing (Ollama / Anthropic)</span>
+        </label>
+
+        {settings.post_process.llm_enabled && (
+          <div className="mt-3 space-y-3 pl-7">
+            <div>
+              <label className="block text-xs text-ink-400 mb-1">Tryb</label>
+              <select
+                value={settings.post_process.mode}
+                disabled={saving}
+                onChange={(e) =>
+                  save({
+                    post_process: {
+                      ...settings.post_process,
+                      mode: e.target.value as Mode,
+                    },
+                  })
+                }
+                className="w-full bg-ink-800 border border-ink-700 rounded px-2 py-1 text-sm"
+              >
+                {Object.entries(MODE_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-ink-500 mt-1">
+                „Surowy" pomija LLM nawet jeśli włączony — pozostaje tylko regex.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs text-ink-400 mb-1">Provider</label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() =>
+                    save({
+                      post_process: {
+                        ...settings.post_process,
+                        llm_provider: {
+                          kind: "ollama",
+                          endpoint: "http://localhost:11434",
+                          model: "bielik:11b-v2.3-instruct-Q4_K_M",
+                        },
+                      },
+                    })
+                  }
+                  className={`flex-1 px-3 py-2 rounded text-sm border ${
+                    settings.post_process.llm_provider?.kind === "ollama"
+                      ? "bg-ink-700 border-ink-400 text-ink-50"
+                      : "bg-ink-900 border-ink-700 hover:border-ink-500"
+                  }`}
+                >
+                  Ollama (Bielik, lokalnie)
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() =>
+                    save({
+                      post_process: {
+                        ...settings.post_process,
+                        llm_provider: {
+                          kind: "anthropic",
+                          api_key: "",
+                          model: "claude-sonnet-4-6",
+                        },
+                      },
+                    })
+                  }
+                  className={`flex-1 px-3 py-2 rounded text-sm border ${
+                    settings.post_process.llm_provider?.kind === "anthropic"
+                      ? "bg-ink-700 border-ink-400 text-ink-50"
+                      : "bg-ink-900 border-ink-700 hover:border-ink-500"
+                  }`}
+                >
+                  Anthropic (Claude API)
+                </button>
+              </div>
+            </div>
+
+            {settings.post_process.llm_provider?.kind === "ollama" && (
+              <>
+                <div>
+                  <label className="block text-xs text-ink-400 mb-1">Endpoint</label>
+                  <input
+                    type="text"
+                    value={settings.post_process.llm_provider.endpoint}
+                    onChange={(e) =>
+                      save({
+                        post_process: {
+                          ...settings.post_process,
+                          llm_provider: {
+                            ...settings.post_process.llm_provider!,
+                            endpoint: e.target.value,
+                          } as LlmProvider,
+                        },
+                      })
+                    }
+                    disabled={saving}
+                    className="w-full bg-ink-800 border border-ink-700 rounded px-2 py-1 text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-ink-400 mb-1">Model</label>
+                  <input
+                    type="text"
+                    value={settings.post_process.llm_provider.model}
+                    onChange={(e) =>
+                      save({
+                        post_process: {
+                          ...settings.post_process,
+                          llm_provider: {
+                            ...settings.post_process.llm_provider!,
+                            model: e.target.value,
+                          } as LlmProvider,
+                        },
+                      })
+                    }
+                    disabled={saving}
+                    className="w-full bg-ink-800 border border-ink-700 rounded px-2 py-1 text-sm font-mono"
+                  />
+                  <p className="text-xs text-ink-500 mt-1">
+                    Pull przez <code>scripts/setup-ollama.ps1</code> lub{" "}
+                    <code>ollama pull &lt;model&gt;</code>.
+                  </p>
+                </div>
+              </>
+            )}
+
+            {settings.post_process.llm_provider?.kind === "anthropic" && (
+              <>
+                <div>
+                  <label className="block text-xs text-ink-400 mb-1">API key</label>
+                  <input
+                    type="password"
+                    value={settings.post_process.llm_provider.api_key}
+                    onChange={(e) =>
+                      save({
+                        post_process: {
+                          ...settings.post_process,
+                          llm_provider: {
+                            ...settings.post_process.llm_provider!,
+                            api_key: e.target.value,
+                          } as LlmProvider,
+                        },
+                      })
+                    }
+                    placeholder="sk-ant-..."
+                    disabled={saving}
+                    className="w-full bg-ink-800 border border-ink-700 rounded px-2 py-1 text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-ink-400 mb-1">Model</label>
+                  <input
+                    type="text"
+                    value={settings.post_process.llm_provider.model}
+                    onChange={(e) =>
+                      save({
+                        post_process: {
+                          ...settings.post_process,
+                          llm_provider: {
+                            ...settings.post_process.llm_provider!,
+                            model: e.target.value,
+                          } as LlmProvider,
+                        },
+                      })
+                    }
+                    disabled={saving}
+                    className="w-full bg-ink-800 border border-ink-700 rounded px-2 py-1 text-sm font-mono"
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </Section>
 
       {/* Custom dictionary */}

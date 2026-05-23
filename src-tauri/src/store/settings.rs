@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 use crate::injection::InjectionMethod;
+use crate::postprocess::Mode;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
@@ -73,14 +74,31 @@ pub struct Settings {
     pub post_process: PostProcessConfig,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PostProcessConfig {
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub rules_enabled: bool,
     #[serde(default)]
     pub llm_enabled: bool,
     #[serde(default)]
     pub llm_provider: Option<LlmProvider>,
+    #[serde(default)]
+    pub mode: Mode,
+}
+
+impl Default for PostProcessConfig {
+    fn default() -> Self {
+        Self {
+            rules_enabled: true,
+            llm_enabled: false,
+            llm_provider: None,
+            mode: Mode::default(),
+        }
+    }
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
