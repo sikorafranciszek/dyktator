@@ -9,6 +9,8 @@ Notatki dla developera. README użytkownika będzie w `README.md` (Faza 8).
 - **Node** 22+ z **npm** (nie używamy pnpm — patrz „Znane problemy")
 - **Visual Studio Build Tools 2022** z workloadem „Desktop development with C++" (potrzebne do whisper.cpp + tauri-build)
 - **CMake** 3.20+ (`winget install --source winget Kitware.CMake`) — wymagany przez `whisper-rs`
+- **LLVM** (libclang.dll) — `winget install --source winget LLVM.LLVM` — wymagany przez `bindgen` w `whisper-rs-sys`
+- **CUDA Toolkit 12+ (default 13.2)** — `winget install --source winget Nvidia.CUDA` — Whisper z `cuda` feature. Bez tego whisper jest 30-50× wolniejszy (CPU only).
 
 ## Pierwsze uruchomienie
 
@@ -19,7 +21,15 @@ npm install
 npm run tauri dev
 ```
 
-Pierwszy build potrwa **5–15 minut** (cargo download + compile whisper.cpp przez cmake). Kolejne — sekundy (incremental).
+Pierwszy build potrwa **10-15 minut** (cargo download + compile whisper.cpp + CUDA kernels). Kolejne — sekundy (incremental).
+
+**Po świeżym `cargo clean`** (lub na nowej maszynie) skopiuj CUDA runtime DLLs do `target/`:
+
+```powershell
+.\scripts\copy-cuda-dlls.ps1
+```
+
+Bez tego `dyktator.exe` startuje z `STATUS_DLL_NOT_FOUND` (brakuje `cudart64_13.dll`, `cublas64_13.dll`).
 
 ## Struktura projektu
 
@@ -100,6 +110,18 @@ CMake Error: failed to find CMake at ...
 ```
 
 Zainstaluj: `winget install --source winget Kitware.CMake`. Zrestartuj terminal (PATH refresh).
+
+### STATUS_DLL_NOT_FOUND po `cargo clean`
+
+`dyktator.exe` exit code `0xc0000135` przy starcie = brakuje CUDA DLLs. Uruchom:
+
+```powershell
+.\scripts\copy-cuda-dlls.ps1
+```
+
+### whisper-rs-sys build failed: CudaToolkitDir is empty
+
+CUDA Toolkit zainstalowany ale env var `CUDA_PATH_V13_2` nie widoczny dla MSBuild. Rozwiązane przez `src-tauri/.cargo/config.toml [env]` — ale jeśli zmienisz wersję CUDA, zaktualizuj tam ścieżki.
 
 ### Hotkey conflict („Failed to register shortcut")
 

@@ -51,8 +51,10 @@ cpal = "0.15"
 rubato = "0.15"
 hound = "3.5"          # debug WAV save
 
-# Whisper.cpp bindings (0.16 is latest; older versions have ABI mismatch with their pinned whisper.cpp)
-whisper-rs = "0.16"
+# Whisper.cpp bindings (0.16 is latest; older versions have ABI mismatch with their pinned whisper.cpp).
+# `cuda` feature: whisper.cpp builds with CUDA backend → GPU inference na NVIDIA.
+# Wymaga CUDA Toolkit zainstalowanego + CUDA_PATH w env (ustawiane w .cargo/config.toml).
+whisper-rs = { version = "0.16", features = ["cuda"] }
 
 # Win32 API (SendInput, clipboard, etc.)
 windows = { version = "0.58", features = [

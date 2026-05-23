@@ -14,7 +14,13 @@ check-revoke = false
 # Build deps used by whisper-rs-sys:
 #   - libclang.dll from LLVM (for bindgen)
 #   - cmake.exe (for the whisper.cpp native build)
-# Default install locations after winget install LLVM.LLVM / Kitware.CMake.
+#   - CUDA Toolkit (gdy whisper-rs ma feature "cuda")
+# Default install locations after winget installs.
 [env]
 LIBCLANG_PATH = "C:\\Program Files\\LLVM\\bin"
 CMAKE = "C:\\Program Files\\CMake\\bin\\cmake.exe"
+CUDA_PATH = "C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.2"
+CUDA_PATH_V13_2 = "C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.2"
+CUDA_HOME = "C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.2"
+CUDA_TOOLKIT_ROOT_DIR = "C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.2"
+CudaToolkitDir = "C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.2"
