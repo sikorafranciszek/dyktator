@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Kobiety kontra faceci</title>
+<meta name="claude:search" content="Imprezowa gra w odgadywanie słów na jeden telefon, po polsku. Dwie drużyny, kobiety i mężczyźni, na zmianę tłumaczą słowa ze świata drugiej płci na czas i zbierają punkty. Malinowo-morski ekran z dwiema skłóconymi postaciami, duże karty ze słowami, minutnik i wynik. Podobna do gier typu Alias lub Taboo.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#d81e5b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23d81e5b' d='M0 0h20L12 32H0z'/><path fill='%230b5c6b' d='M20 0h12v32H12z'/></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titan+One&family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light;--k:#d81e5b;--m:#0b5c6b;--y:#ffd23f;--ink:#241a1f;--paper:#fffdf8;--team:var(--k)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--team);color:#fff;font:500 17px/1.45 Rubik,system-ui,sans-serif;overflow:hidden;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:background .25s}
+h1,h2,.big,.word,.pts{font-family:"Titan One",Rubik,system-ui,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+p{margin:0}
+button{font:700 18px/1.2 Rubik,system-ui,sans-serif;color:inherit;border:0;border-radius:18px;min-height:48px;padding:12px 18px;cursor:pointer;background:none}
+button:active{transform:translateY(2px)}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+section{height:100%;display:flex;flex-direction:column;gap:16px;max-width:560px;margin:auto;overflow-y:auto;
+  padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+[hidden]{display:none!important}
+.yes{background:var(--y);color:var(--ink);box-shadow:0 5px 0 #c99a12}
+.line{background:rgb(0 0 0/.22)}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+
+/* start */
+body.home{background:linear-gradient(100deg,var(--k) 50%,var(--m) 50.15%)}
+#home{text-align:center;gap:14px}
+#home h1{font-size:clamp(34px,10.4vw,50px)}
+#art{flex:1 1 200px;min-height:170px;margin:0 -18px -14px;display:block;width:calc(100% + 36px)}
+#home .row button{min-height:68px;position:relative}
+#home .opts{background:rgb(0 0 0/.26);border-radius:20px;padding:12px 14px;display:grid;gap:8px;text-align:left}
+fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;gap:8px;font-size:15px}
+legend{float:left;padding:0}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+.seg label{position:relative;display:grid;place-items:center;min-height:44px;border-radius:12px;font-weight:700;cursor:pointer}
+.seg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.seg label:has(:checked){background:#fff;color:var(--ink)}
+.seg label:has(:focus-visible){outline:3px solid #fff;outline-offset:2px}
+
+/* wynik */
+.score{display:grid;grid-template-columns:1fr 1fr;gap:4px;border-radius:20px;overflow:hidden;flex:none}
+.score div{padding:10px 16px;display:flex;justify-content:space-between;align-items:center;background:var(--k)}
+.score div+div{background:var(--m)}
+.score{border:3px solid rgb(255 255 255/.9);background:rgb(255 255 255/.9)}
+.pts{font-size:34px;font-variant-numeric:tabular-nums}
+
+/* przygotuj sie */
+#ready .mid{flex:1;display:grid;align-content:center;justify-items:center;gap:14px;text-align:center}
+#ready h2{font-size:clamp(32px,9.4vw,46px)}
+#ready svg{height:min(30vh,240px);width:auto;max-width:100%}
+#go{min-height:84px;font-size:26px}
+
+/* runda */
+#play{gap:14px}
+.top{display:flex;align-items:center;gap:14px;flex:none}
+.top .big{font-size:56px;font-variant-numeric:tabular-nums;min-width:74px}
+.bar{flex:1;height:14px;border-radius:9px;background:rgb(0 0 0/.28);overflow:hidden}
+.bar i{display:block;height:100%;background:#fff;transform-origin:left;border-radius:9px}
+.hurry .bar i{background:var(--y)}.hurry .top .big{color:var(--y)}
+#card{flex:1;min-height:150px;background:var(--paper);color:var(--ink);border-radius:28px;padding:22px 18px;display:flex;flex-direction:column;
+  box-shadow:0 8px 0 rgb(0 0 0/.22),inset 0 0 0 8px var(--paper),inset 0 0 0 11px var(--team);margin-bottom:8px}
+#card small{font-size:15px;text-align:center;color:#6b5a62;padding-top:4px}
+#fit{flex:1;display:grid;place-items:center;overflow:hidden;text-align:center;margin:0 6px}
+.word{font-size:72px}
+.pop{animation:pop .16s ease-out}
+@keyframes pop{from{transform:scale(.9);opacity:.3}}
+#play .row button{min-height:96px;font-size:clamp(18px,5.6vw,23px);padding-inline:6px}
+#play .row{flex:none;margin-bottom:5px}
+
+/* podsumowanie */
+#sum h2{font-size:clamp(27px,7.6vw,38px)}
+#last{background:var(--paper);color:var(--ink);border-radius:22px;padding:16px;display:grid;gap:12px;flex:none}
+#last .word{font-size:27px}
+#last .seg{background:#efe6e2;border-radius:14px;padding:4px}
+#last .seg label:has(:checked){background:var(--ink);color:#fff}
+#last .seg label:has(:focus-visible){outline-color:var(--ink)}
+#list{flex:1 1 120px;overflow-y:auto;display:grid;gap:6px;align-content:start;padding:3px}
+#list button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:rgb(0 0 0/.2);font-size:17px;font-weight:500;border-radius:14px}
+#list button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:700}
+#next{flex:none;min-height:68px;margin-bottom:5px}
+
+/* koniec */
+#end{text-align:center}
+#end .mid{flex:1;display:grid;align-content:center;justify-items:center;gap:18px}
+#end h2{font-size:clamp(40px,12vw,64px)}
+#end svg{height:min(38vh,300px);width:auto;max-width:100%}
+#again{margin-bottom:5px;min-height:68px}
+
+dialog{border:0;border-radius:26px;padding:24px;max-width:min(440px,calc(100vw - 32px));color:var(--ink);background:var(--paper);font-size:16px}
+dialog::backdrop{background:rgb(20 8 14/.6)}
+dialog h2{font-size:30px}dialog ul{margin:14px 0 20px;padding-left:20px;display:grid;gap:8px}dialog button{width:100%}
+@media(max-height:640px){#home h1{font-size:34px}#home .row button{min-height:56px}#home .opts{padding:8px 12px;gap:4px}#play .row button{min-height:76px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="home">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ona" viewBox="0 0 200 220">
+    <path fill="#5b1530" d="M34 96C26 34 66 8 104 10c46 2 70 38 64 92-3 28 10 44 14 70-40 26-126 26-160 2 8-26 14-46 12-78z"/>
+    <path fill="#ffd23f" d="M14 220c4-38 34-52 64-54h48c32 4 56 20 60 54z"/>
+    <path fill="#e9b423" d="M126 166c32 4 56 20 60 54h-34c0-26-8-44-26-54z"/>
+    <path fill="#e8a184" d="M80 140h42v28c-8 18-34 18-42 0z"/>
+    <path fill="#f9c3a5" d="M52 84c0-34 20-50 50-50s50 18 50 50c0 42-22 72-50 72S52 126 52 84z"/>
+    <path fill="#eeab8d" d="M52 84c0-34 20-50 50-50-22 10-32 30-32 56 0 30 10 54 26 66-26-4-44-32-44-72z"/>
+    <path fill="#7a1e42" d="M48 88c2-42 28-60 58-58 28 2 48 20 50 54-26-4-46-16-58-34-8 20-26 34-50 38z"/>
+    <ellipse cx="86" cy="92" rx="12" ry="10" fill="#fff"/><ellipse cx="126" cy="92" rx="12" ry="10" fill="#fff"/>
+    <circle cx="92" cy="93" r="6" fill="#241a1f"/><circle cx="132" cy="93" r="6" fill="#241a1f"/>
+    <path fill="none" stroke="#5b1530" stroke-width="5" stroke-linecap="round" d="M72 74l24 6M140 72l-22 8"/>
+    <path fill="#8e0f35" d="M88 118c12-6 28-6 40 0 0 18-8 26-20 26s-20-8-20-26z"/>
+    <path fill="#fff" d="M92 118c10-4 22-4 32 0l-2 7H94z"/><path fill="#ff7c93" d="M97 138c6-7 16-7 22 0-6 7-16 7-22 0z"/>
+    <circle cx="48" cy="122" r="9" fill="none" stroke="#ffd23f" stroke-width="5"/><circle cx="156" cy="122" r="9" fill="none" stroke="#ffd23f" stroke-width="5"/>
+  </symbol>
+  <symbol id="on" viewBox="0 0 200 220">
+    <path fill="#ff8a3d" d="M8 220c4-40 34-56 68-58h48c36 2 64 18 68 58z"/>
+    <path fill="#e06d20" d="M8 220c4-40 34-56 68-58-20 14-28 34-28 58z"/>
+    <path fill="#d08c68" d="M76 138h48v28c-10 18-38 18-48 0z"/>
+    <ellipse cx="44" cy="96" rx="11" ry="15" fill="#e6a27e"/><ellipse cx="156" cy="96" rx="11" ry="15" fill="#d08c68"/>
+    <path fill="#efb28e" d="M46 82c0-36 22-52 54-52s54 16 54 52c0 44-22 74-54 74S46 126 46 82z"/>
+    <path fill="#dd9a74" d="M100 30c32 0 54 16 54 52 0 44-22 74-54 74 24-14 34-38 34-70 0-26-12-46-34-56z"/>
+    <path fill="#3a2417" d="M44 104c10 4 14 8 20 4 22-10 50-10 72 0 6 4 10 0 20-4 0 42-22 66-56 66s-56-24-56-66z"/>
+    <path fill="#3a2417" d="M42 80C36 40 60 14 96 16c10-14 44-10 40 8 18 6 26 28 22 56-6-14-14-24-24-28-24 8-54 6-72-4-10 8-16 18-20 32z"/>
+    <ellipse cx="76" cy="86" rx="12" ry="10" fill="#fff"/><ellipse cx="116" cy="86" rx="12" ry="10" fill="#fff"/>
+    <circle cx="70" cy="87" r="6" fill="#241a1f"/><circle cx="110" cy="87" r="6" fill="#241a1f"/>
+    <path fill="none" stroke="#3a2417" stroke-width="8" stroke-linecap="round" d="M62 66l24 7M130 64l-24 9"/>
+    <path fill="#7c1420" d="M76 120c14-6 32-6 44 0 0 20-8 28-22 28s-22-8-22-28z"/>
+    <path fill="#fff" d="M80 120c12-4 26-4 36 0l-2 7H82z"/><path fill="#ff7c78" d="M86 142c6-8 18-8 24 0-6 7-18 7-24 0z"/>
+  </symbol>
+</svg>
+
+<section id="home">
+  <h1>Kobiety kontra faceci</h1>
+  <svg id="art" viewBox="0 0 400 260" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+    <g transform="translate(9) rotate(-4 90 260)"><path fill="#fff" d="M30 6h118c12 0 18 8 18 18v18c0 10-6 18-18 18h-26l-8 18-14-18H30c-12 0-18-8-18-18V24C12 14 18 6 30 6z"/>
+      <text x="89" y="42" text-anchor="middle" font-family="Titan One,Rubik,sans-serif" font-size="22" fill="#d81e5b">Domyśl się!</text></g>
+    <g transform="translate(-9) rotate(4 310 260)"><path fill="#fff" d="M252 6h118c12 0 18 8 18 18v18c0 10-6 18-18 18h-70l-14 18-8-18h-26c-12 0-18-8-18-18V24c0-10 6-18 18-18z"/>
+      <text x="311" y="42" text-anchor="middle" font-family="Titan One,Rubik,sans-serif" font-size="22" fill="#0b5c6b">Ale o co?!</text></g>
+    <use href="#ona" x="6" y="70" width="182" height="200"/><use href="#on" x="212" y="70" width="182" height="200"/>
+  </svg>
+  <div class="row">
+    <button class="yes" data-start="k">Zaczynają kobiety</button>
+    <button class="yes" data-start="m">Zaczynają faceci</button>
+  </div>
+  <div class="opts" id="opts"></div>
+  <button class="line" id="rules">Zasady</button>
+</section>
+
+<section id="ready" hidden>
+  <div class="score"></div>
+  <div class="mid"><svg viewBox="0 0 200 220" aria-hidden="true"><use id="face"/></svg><h2 id="who"></h2><p id="hint"></p></div>
+  <button class="yes" id="go">Start</button>
+  <button id="quit">Zakończ grę</button>
+</section>
+
+<section id="play" hidden>
+  <div class="top"><div class="big" id="time" role="timer"></div><div class="bar"><i id="fill"></i></div><button class="line" id="pause">Pauza</button></div>
+  <div id="card"><small id="deck"></small><div id="fit"><div class="word" id="word" aria-live="polite"></div></div><small id="count"></small></div>
+  <div class="row"><button class="line" id="skip">Pomiń</button><button class="yes" id="ok">Zgadnięte</button></div>
+</section>
+
+<section id="sum" hidden>
+  <h2 id="sumh"></h2>
+  <div id="last"><p>Ostatnie słowo mogą zgadywać wszyscy:</p><div class="word" id="lastw"></div>
+    <div class="seg" role="radiogroup" aria-label="Kto zgadł ostatnie słowo?">
+      <label><input type="radio" name="last" value="k">Kobiety</label><label><input type="radio" name="last" value="m">Faceci</label><label><input type="radio" name="last" value="">Nikt</label></div></div>
+  <p id="fix">Pomyłka? Stuknij słowo, żeby zmienić.</p>
+  <div id="list"></div>
+  <button class="yes" id="next">Zapisz i dalej</button>
+</section>
+
+<section id="end" hidden>
+  <div class="score"></div>
+  <div class="mid"><svg viewBox="0 0 200 220" aria-hidden="true"><use id="winface"/></svg><h2 id="win"></h2><p id="winp"></p></div>
+  <button class="yes" id="again">Jeszcze raz</button>
+</section>
+
+<dialog id="help" aria-labelledby="helph">
+  <h2 id="helph">Zasady</h2>
+  <ul>
+    <li>Kobiety tłumaczą kobietom męskie słowa. Faceci tłumaczą facetom kobiece.</li>
+    <li>Jedna osoba bierze telefon i opisuje słowo, reszta jej drużyny zgaduje. Co rundę tłumaczy ktoś inny.</li>
+    <li>Nie wolno użyć słowa z karty, jego części ani odmiany. Wpadka oznacza „Pomiń”.</li>
+    <li>Każde zgadnięte słowo to punkt.</li>
+    <li>Gdy skończy się czas, ostatnie słowo mogą zgadywać obie drużyny.</li>
+    <li>Wygrywa drużyna, która pierwsza uzbiera ustaloną liczbę punktów. Obie grają tyle samo rund.</li>
+  </ul>
+  <button class="yes" id="close">Jasne</button>
+</dialog>
+
+<script src="slowa.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const POOL = { k: KOBIECE, m: MESKIE };
+for (const d in POOL) POOL[d] = [...new Set(POOL[d].split(',').map(s => s.trim()).filter(Boolean))];
+const other = t => t === 'k' ? 'm' : 'k';
+const NAME = { k: 'Kobiety', m: 'Faceci' };
+const OPTS = [
+  ['time', 'Runda', [[30, '30 s'], [60, '60 s'], [90, '90 s']]],
+  ['goal', 'Gramy do', [[20, '20'], [30, '30'], [50, '50'], [0, '∞', 'bez limitu']]],
+  ['pen', 'Pominięcie', [[0, '0 pkt'], [1, '−1 pkt']]],
+];
+const KEY = 'kobiety-kontra-faceci';
+// used = słowa, które już padły; wracają do gry dopiero po przejściu całej talii
+let S = { screen: 'home', set: { time: 60, goal: 30, pen: 0 }, used: { k: [], m: [] }, pts: { k: 0, m: 0 }, turn: 'k', first: 'k', round: null };
+try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+let ticker = 0, endsAt = 0, lastTick = 0, tapAt = 0, audio, lock;
+
+function beep(freq, dur, type = 'sine', vol = .2) {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
+}
+function wakeAudio() {
+  try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
+}
+async function awake(on) {
+  try {
+    if (on) lock = await navigator.wakeLock.request('screen');
+    else { await lock?.release(); lock = null; }
+  } catch {}
+}
+function plural(n) {
+  const a = Math.abs(n), d = a % 10, h = a % 100;
+  return n + (a === 1 ? ' punkt' : d > 1 && d < 5 && !(h > 11 && h < 15) ? ' punkty' : ' punktów');
+}
+
+function draw() {
+  const deck = other(S.turn);
+  let left = POOL[deck].filter(w => !S.used[deck].includes(w));
+  if (!left.length) { S.used[deck] = []; left = POOL[deck]; }
+  const w = left[Math.random() * left.length | 0];
+  S.used[deck].push(w);
+  return w;
+}
+function fit() {
+  const w = $('word'), box = $('fit');
+  let size = 84;
+  do w.style.fontSize = size + 'px'; while ((w.scrollWidth > box.clientWidth || w.offsetHeight > box.clientHeight) && (size -= 3) > 20);
+}
+function showWord() {
+  const r = S.round, el = $('word');
+  el.textContent = r.paused ? 'Pauza' : r.word;
+  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+  $('count').textContent = 'Zgadnięte: ' + r.done.filter(x => x.ok).length;
+  $('pause').textContent = r.paused ? 'Wznów' : 'Pauza';
+  $('ok').disabled = $('skip').disabled = r.paused;
+  $('ok').style.opacity = $('skip').style.opacity = r.paused ? .45 : 1;
+  fit();
+}
+function showTime(ms) {
+  const s = Math.ceil(ms / 1000);
+  $('time').textContent = s;
+  $('fill').style.transform = `scaleX(${Math.max(0, ms / (S.round.len * 1000))})`;
+  document.body.classList.toggle('hurry', s <= 10);
+  return s;
+}
+function tick() {
+  const ms = endsAt - Date.now();
+  if (ms <= 0) return timeUp();
+  const s = showTime(ms);
+  if (s <= 5 && s !== lastTick) { lastTick = s; beep(880, .09); }
+}
+function run() {
+  S.round.paused = false; lastTick = 0;
+  endsAt = Date.now() + S.round.left;
+  clearInterval(ticker); ticker = setInterval(tick, 100);
+  awake(true); showWord(); tick(); save();
+}
+function pause() {
+  if (S.screen !== 'play' || S.round.paused) return;
+  clearInterval(ticker);
+  S.round.left = Math.max(1, endsAt - Date.now()); S.round.paused = true;
+  awake(false); showWord(); save();
+}
+function timeUp() {
+  clearInterval(ticker); awake(false);
+  document.body.classList.remove('hurry');
+  beep(196, .7, 'sawtooth', .25); navigator.vibrate?.([250, 100, 250]);
+  S.round.last = null;
+  tapAt = Date.now();
+  go('sum');
+}
+function answer(ok) {
+  if (S.screen !== 'play' || S.round.paused || Date.now() - tapAt < 300) return;   // podwójne stuknięcie
+  tapAt = Date.now();
+  if (Date.now() >= endsAt) return timeUp();
+  S.round.done.push({ w: S.round.word, ok });
+  beep(ok ? 660 : 240, .12, ok ? 'triangle' : 'square', ok ? .25 : .08);
+  S.round.word = draw();
+  showWord(); save();
+}
+function gain() {
+  const r = S.round, g = { k: 0, m: 0 };
+  for (const x of r.done) g[S.turn] += x.ok ? 1 : -S.set.pen;
+  if (r.last) g[r.last]++;
+  return g;
+}
+
+function go(screen) { S.screen = screen; save(); render(); }
+
+function render() {
+  const { screen, turn, pts } = S;
+  for (const s of document.querySelectorAll('section')) s.hidden = s.id !== screen;
+  document.body.className = screen === 'home' ? 'home' : '';
+  let team = turn;
+  for (const el of document.querySelectorAll('.score'))
+    el.innerHTML = ['k', 'm'].map(t => `<div>${NAME[t]}<span class="pts">${pts[t]}</span></div>`).join('');
+
+  if (screen === 'ready') {
+    $('face').setAttribute('href', turn === 'k' ? '#ona' : '#on');
+    $('who').textContent = turn === 'k' ? 'Kobiety tłumaczą męskie słowa' : 'Faceci tłumaczą kobiece słowa';
+    $('hint').textContent = turn === 'k' ? 'Telefon bierze jedna z was, reszta kobiet zgaduje.' : 'Telefon bierze jeden z was, reszta facetów zgaduje.';
+    $('quit').textContent = 'Zakończ grę';
+  }
+  if (screen === 'play') {
+    $('deck').textContent = turn === 'k' ? 'Męskie słowo' : 'Kobiece słowo';
+    showTime(S.round.left); showWord();
+  }
+  if (screen === 'sum') {
+    const r = S.round;
+    $('lastw').textContent = r.word;
+    for (const i of document.querySelectorAll('[name=last]')) i.checked = r.last !== null && i.value === r.last;
+    $('list').innerHTML = r.done.map((x, i) => `<button data-i="${i}" aria-pressed="${x.ok}"><span>${x.w}</span><span>${x.ok ? '+1' : S.set.pen ? '−1' : '0'}</span></button>`).join('');
+    $('fix').hidden = !r.done.length;
+    sumHead();
+  }
+  if (screen === 'end') {
+    team = pts.k > pts.m ? 'k' : 'm';
+    const tie = pts.k === pts.m;
+    $('winface').setAttribute('href', team === 'k' ? '#ona' : '#on');
+    $('win').textContent = tie ? 'Remis!' : team === 'k' ? 'Wygrały kobiety!' : 'Wygrali faceci!';
+    $('winp').textContent = tie ? 'Nikt nie rozumie nikogo.' : `Przewaga: ${plural(Math.abs(pts.k - pts.m))}.`;
+  }
+  document.body.style.setProperty('--team', `var(--${team})`);
+}
+function sumHead() {
+  const g = gain(), o = other(S.turn);
+  $('sumh').textContent = `${NAME[S.turn]}: ${plural(g[S.turn])}` + (g[o] ? `, ${NAME[o].toLowerCase()}: ${plural(g[o])}` : '');
+  $('next').textContent = S.round.last === null ? 'Kto zgadł ostatnie słowo?' : 'Zapisz i dalej';
+  $('next').style.opacity = S.round.last === null ? .55 : 1;
+}
+
+$('opts').innerHTML = OPTS.map(([k, name, vals]) => `<fieldset><legend>${name}</legend><div class="seg">${vals.map(([v, l, aria]) =>
+  `<label><input type="radio" id="${k}-${v}" name="${k}" value="${v}"${aria ? ` aria-label="${aria}"` : ''}${S.set[k] === v ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>`).join('');
+$('opts').onchange = e => { S.set[e.target.name] = +e.target.value; save(); };
+
+for (const b of document.querySelectorAll('[data-start]')) b.onclick = () => {
+  S.turn = S.first = b.dataset.start; S.pts = { k: 0, m: 0 }; S.round = null;
+  wakeAudio(); go('ready');
+};
+$('go').onclick = () => {
+  wakeAudio();
+  S.round = { word: draw(), done: [], last: null, len: S.set.time, left: S.set.time * 1000, paused: false };
+  tapAt = Date.now();
+  go('play'); run();
+};
+$('ok').onclick = () => answer(true);
+$('skip').onclick = () => answer(false);
+$('pause').onclick = () => { wakeAudio(); S.round.paused ? run() : pause(); };
+$('list').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const x = S.round.done[b.dataset.i]; x.ok = !x.ok;
+  b.setAttribute('aria-pressed', x.ok); b.lastElementChild.textContent = x.ok ? '+1' : S.set.pen ? '−1' : '0';
+  sumHead(); save();
+};
+for (const i of document.querySelectorAll('[name=last]')) i.onchange = () => { S.round.last = i.value; sumHead(); save(); };
+$('next').onclick = () => {
+  if (S.round.last === null || Date.now() - tapAt < 600) return;
+  const g = gain(); S.pts.k += g.k; S.pts.m += g.m;
+  S.turn = other(S.turn); S.round = null;
+  const { k, m } = S.pts;
+  // koniec tylko po pełnej kolejce, żeby obie drużyny zagrały tyle samo rund
+  go(S.set.goal && S.turn === S.first && Math.max(k, m) >= S.set.goal && k !== m ? 'end' : 'ready');
+};
+$('quit').onclick = e => {
+  if (e.target.textContent === 'Zakończ grę') { e.target.textContent = 'Na pewno? Stuknij jeszcze raz'; return; }
+  go(S.pts.k || S.pts.m ? 'end' : 'home');
+};
+$('again').onclick = () => go('home');
+$('rules').onclick = () => $('help').showModal();
+$('close').onclick = () => $('help').close();
+
+addEventListener('visibilitychange', () => document.hidden && pause());
+addEventListener('resize', () => S.screen === 'play' && fit());
+document.fonts?.ready.then(() => S.screen === 'play' && fit());
+addEventListener('keydown', e => {
+  if (S.screen !== 'play' || e.target.closest?.('button')) return;
+  if (e.key === 'ArrowRight') answer(true);
+  if (e.key === 'ArrowLeft') answer(false);
+});
+
+if (S.screen === 'play') S.round.paused = true;   // po odświeżeniu strony runda czeka na „Wznów”
+render();
+}
+</script>
+</body>
+</html>
